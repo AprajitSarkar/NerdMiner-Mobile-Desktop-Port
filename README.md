@@ -12,6 +12,14 @@ The original NerdMiner v2 project by Bitmaker-hub is a fantastic standalone Bitc
 *   **Performance:** Uses native C++ (clang++/g++) compilation with `-O3` optimizations for the hashing engine, maximizing your hashrate.
 *   **Web Dashboard:** Features a modern, responsive web-based UI that mirrors the original project but optimized for screens.
 
+### Screenshots
+
+**Android (Termux) Version:**
+![Android Screenshot](images/android_screenshot.jpg)
+
+**Linux (Desktop) Version:**
+![Linux Screenshot](images/linux_screenshot.png)
+
 ## Installation and Usage
 
 ### Prerequisites
