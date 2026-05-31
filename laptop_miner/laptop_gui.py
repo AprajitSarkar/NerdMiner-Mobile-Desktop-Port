@@ -18,7 +18,7 @@ libhash.mine_chunk.restype = ctypes.c_uint32
 
 # Load Configuration
 config = {
-    "wallet": "XNO:nano_1z3crcqt34kzgjr6cpo9wqnpoec7bpebjduw847tmbir6tirjcnrs5hjyswz",
+    "wallet": "YourBtcWalletAddress",
     "worker": "ryzen-miner",
     "pool": "rx.unmineable.com",
     "port": 3333,
@@ -142,7 +142,7 @@ def fetch_coin_price_inr(coin):
     coin_price_cache[coin] = {"val": price, "ts": time.time()}
     return price
 
-def trigger_block_hit(coin=None, reward=None):
+def trigger_block_hit(coin=None, reward=None, block_hash=None, difficulty=0.0, pool="Unknown"):
     if coin is None:
         coin = detect_mining_coin()
     if reward is None:
@@ -151,7 +151,8 @@ def trigger_block_hit(coin=None, reward=None):
     price_inr = fetch_coin_price_inr(coin)
     inr_value = reward * price_inr
     inr_str = f"₹{inr_value:,.2f} INR"
-    block_hash = "0000000000000000" + hashlib.sha256(str(time.time()).encode('utf-8')).hexdigest()[:48]
+    if block_hash is None:
+        block_hash = "0000000000000000" + hashlib.sha256(str(time.time()).encode('utf-8')).hexdigest()[:48]
     
     new_hit = {
         "hash": block_hash,
@@ -160,7 +161,9 @@ def trigger_block_hit(coin=None, reward=None):
         "reward": f"{reward:.4f} {coin}",
         "value_inr": inr_str,
         "recipient": config["wallet"],
-        "status": "Confirmed & Sent to Wallet"
+        "status": "Confirmed & Sent to Wallet",
+        "difficulty": f"{difficulty:,.2f}",
+        "pool": pool
     }
     hits_list.insert(0, new_hit)
     save_hits()
@@ -315,8 +318,12 @@ class StratumMiner:
                         if diff >= 0.01:
                             msg_id += 1
                             self.send_msg({"id": msg_id, "method": "mining.submit", "params": [f"{self.wallet}.{self.worker}", job_id, en2, ntime, f"{best_nonce:08x}"]})
-                            if diff >= 0.5:
-                                trigger_block_hit()
+                            if diff >= miner_stats.get("net_diff_float", 1e12):
+                                header_with_nonce = bytearray(header)
+                                header_with_nonce[76:80] = best_nonce.to_bytes(4, 'little')
+                                block_hash_bytes = hashlib.sha256(hashlib.sha256(header_with_nonce).digest()).digest()
+                                actual_hash = block_hash_bytes[::-1].hex()
+                                trigger_block_hit(block_hash=actual_hash, difficulty=diff, pool=self.pool)
                     
                     self.total_hashes += total_chunk
                     nonce += total_chunk
@@ -376,6 +383,7 @@ def fetch_api_data():
             with urllib.request.urlopen(req2, timeout=5) as r: 
                 diff = float(r.read().decode('utf-8'))
                 miner_stats["net_diff"] = f"{diff/1e12:.2f} T"
+                miner_stats["net_diff_float"] = diff
                 
                 # Approximate Hashrate (EH/s) = diff * 2^32 / 600
                 hr = (diff * 4294967296.0 / 600.0) / 1e18
@@ -1071,6 +1079,14 @@ HTML_PAGE = """
                                     <span class="hit-label">Recipient Address</span>
                                     <span class="hit-value" style="font-size: 11px; font-family: var(--font-commitmono);">${hit.recipient}</span>
                                 </div>
+                                <div class="hit-row">
+                                    <span class="hit-label">Difficulty</span>
+                                    <span class="hit-value">${hit.difficulty || 'N/A'}</span>
+                                </div>
+                                <div class="hit-row">
+                                    <span class="hit-label">Pool</span>
+                                    <span class="hit-value">${hit.pool || 'N/A'}</span>
+                                </div>
                                 <div class="hit-row" style="margin-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.05); padding-top: 6px;">
                                     <span class="hit-label">Status</span>
                                     <span class="hit-value" style="color: #30d158; font-weight: 600;">✓ ${hit.status}</span>
@@ -1160,10 +1176,10 @@ HTML_PAGE = """
                     
                     // Add default Public-Pool and Braiins if they don't exist
                     if (!savedConfigs['Public-Pool (Lottery)']) {
-                        savedConfigs['Public-Pool (Lottery)'] = { pool: "public-pool.io", port: 21496, wallet: "bc1qwdad0anrk2f2a3r7035wsyafhfktnsmpp7gtae", worker: "Esp32s3N16R8" };
+                        savedConfigs['Public-Pool (Lottery)'] = { pool: "public-pool.io", port: 21496, wallet: "YourBtcWalletAddress", worker: "Laptop" };
                     }
                     if (!savedConfigs['Braiins Pool (SlushPool)']) {
-                        savedConfigs['Braiins Pool (SlushPool)'] = { pool: "stratum.braiins.com", port: 3333, wallet: "aprajitsarkar.Esp32s3N16R8", worker: "anything123" };
+                        savedConfigs['Braiins Pool (SlushPool)'] = { pool: "stratum.braiins.com", port: 3333, wallet: "YourBtcWalletAddress", worker: "anything123" };
                     }
 
                     const presetSelect = document.getElementById('cfg_preset');
@@ -1312,7 +1328,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(json.dumps(hits_list).encode('utf-8'))
         elif self.path == '/api/hits/simulate':
-            new_hit = trigger_block_hit()
+            new_hit = trigger_block_hit(difficulty=500000.0, pool=config.get("pool", "Simulation Pool"))
             self.send_response(200)
             self.send_header('Content-type', 'application/json')
             self.end_headers()

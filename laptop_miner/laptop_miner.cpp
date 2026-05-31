@@ -188,7 +188,7 @@ int main() {
 
     string host = "public-pool.io";
     int port = 21496;
-    string wallet = "bc1qwdad0anrk2f2a3r7035wsyafhfktnsmpp7gtae";
+    string wallet = "YourBtcWalletAddress";
     string worker = "laptop-miner";
 
     // Read config.json

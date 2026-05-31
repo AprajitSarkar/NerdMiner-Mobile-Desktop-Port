@@ -18,7 +18,7 @@ libhash.mine_chunk.restype = ctypes.c_uint32
 
 # Load Configuration
 config = {
-    "wallet": "bc1qwdad0anrk2f2a3r7035wsyafhfktnsmpp7gtae",
+    "wallet": "YourBtcWalletAddress",
     "worker": "termux-miner",
     "pool": "public-pool.io",
     "port": 21496,
